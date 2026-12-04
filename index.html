@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VocabFlash — Vocabulary Flashcards</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f0f4ff;
+      --card-front: #1e3a8a;
+      --card-back: #ffffff;
+      --accent: #3b82f6;
+      --accent-dark: #1d4ed8;
+      --text-light: #ffffff;
+      --text-dark: #1e293b;
+      --muted: #64748b;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --radius: 16px;
+    }
+
+    body {
+      font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 48px;
+      color: var(--text-dark);
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--card-front);
+      margin-bottom: 4px;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 28px;
+    }
+
+    /* ── Deck selector ── */
+    .deck-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+
+    .deck-btn {
+      padding: 6px 18px;
+      border-radius: 999px;
+      border: 2px solid var(--accent);
+      background: transparent;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .deck-btn.active, .deck-btn:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ── Progress ── */
+    .progress-wrap {
+      width: 100%;
+      max-width: 480px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .progress-bar-bg {
+      flex: 1;
+      height: 8px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .progress-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      white-space: nowrap;
+      min-width: 48px;
+      text-align: right;
+    }
+
+    /* ── Score row ── */
+    .score-row {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 24px;
+      font-size: 0.85rem;
+    }
+    .score-item { display: flex; align-items: center; gap: 5px; font-weight: 600; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot-green { background: var(--success); }
+    .dot-red { background: var(--danger); }
+
+    /* ── Flip card ── */
+    .scene {
+      width: 100%;
+      max-width: 480px;
+      height: 260px;
+      perspective: 1000px;
+      cursor: pointer;
+      margin-bottom: 28px;
+    }
+
+    .card {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(.4,0,.2,1);
+      border-radius: var(--radius);
+    }
+    .card.flipped { transform: rotateY(180deg); }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 32px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      box-shadow: 0 8px 32px rgba(30,58,138,0.15);
+    }
+
+    .card-front {
+      background: var(--card-front);
+      color: var(--text-light);
+    }
+    .card-back {
+      background: var(--card-back);
+      color: var(--text-dark);
+      transform: rotateY(180deg);
+      border: 2px solid #e2e8f0;
+    }
+
+    .card-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      opacity: 0.6;
+      margin-bottom: 12px;
+    }
+    .card-word {
+      font-size: 2.2rem;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.1;
+    }
+    .card-hint {
+      font-size: 0.82rem;
+      opacity: 0.65;
+      margin-top: 10px;
+    }
+    .card-definition {
+      font-size: 1.15rem;
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.4;
+      color: var(--card-front);
+    }
+    .card-example {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 10px;
+      font-style: italic;
+    }
+
+    /* ── Buttons ── */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .btn {
+      padding: 11px 28px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-know   { background: var(--success); color: #fff; }
+    .btn-unsure { background: var(--danger);  color: #fff; }
+    .btn-skip   { background: #e2e8f0; color: var(--muted); }
+    .btn-reveal { background: var(--accent); color: #fff; min-width: 160px; }
+
+    /* ── Add card form ── */
+    .add-section {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      margin-bottom: 20px;
+    }
+    .add-section summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.9rem;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .add-section summary::before { content: '＋'; font-size: 1rem; }
+    details[open] summary::before { content: '－'; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .form-grid input, .form-grid select, .form-grid textarea {
+      padding: 8px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-grid input:focus, .form-grid select:focus, .form-grid textarea:focus {
+      border-color: var(--accent);
+    }
+    .form-grid textarea { grid-column: 1 / -1; resize: none; height: 60px; }
+    .form-grid .btn-add { grid-column: 1 / -1; background: var(--accent-dark); color: #fff; }
+
+    /* ── Summary screen ── */
+    .summary-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: var(--radius);
+      padding: 40px 32px;
+      box-shadow: 0 8px 32px rgba(30,58,138,0.1);
+    }
+    .summary-screen.visible { display: flex; }
+    .summary-emoji { font-size: 3rem; margin-bottom: 12px; }
+    .summary-title { font-size: 1.6rem; font-weight: 800; color: var(--card-front); margin-bottom: 8px; }
+    .summary-text  { color: var(--muted); margin-bottom: 20px; }
+    .summary-stats { display: flex; gap: 24px; margin-bottom: 24px; }
+    .stat-box { background: var(--bg); border-radius: 10px; padding: 14px 22px; }
+    .stat-num  { font-size: 2rem; font-weight: 800; }
+    .stat-lbl  { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .green { color: var(--success); }
+    .red   { color: var(--danger); }
+
+    .main-area { width: 100%; display: flex; flex-direction: column; align-items: center; }
+
+    footer {
+      margin-top: 40px;
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+
+<h1>VocabFlash ⚡</h1>
+<p class="subtitle">Flip the card — learn the word</p>
+
+<div class="deck-bar" id="deckBar"></div>
+
+<div class="main-area" id="mainArea">
+  <div class="progress-wrap">
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill" style="width:0%"></div></div>
+    <span class="progress-label" id="progressLabel">0 / 0</span>
+  </div>
+
+  <div class="score-row">
+    <div class="score-item"><div class="dot dot-green"></div><span id="knownCount">0 known</span></div>
+    <div class="score-item"><div class="dot dot-red"></div><span id="unsureCount">0 to review</span></div>
+  </div>
+
+  <!-- Flip card -->
+  <div class="scene" id="scene" onclick="flipCard()">
+    <div class="card" id="card">
+      <div class="card-face card-front">
+        <div class="card-tag">word</div>
+        <div class="card-word" id="cardWord">Loading…</div>
+        <div class="card-hint">Click to reveal definition</div>
+      </div>
+      <div class="card-face card-back">
+        <div class="card-tag">definition</div>
+        <div class="card-definition" id="cardDefinition"></div>
+        <div class="card-example" id="cardExample"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row" id="btnRow">
+    <button class="btn btn-reveal" onclick="flipCard()">Reveal ↩</button>
+  </div>
+
+  <!-- Summary screen -->
+  <div class="summary-screen" id="summaryScreen">
+    <div class="summary-emoji" id="summaryEmoji">🎉</div>
+    <div class="summary-title">Deck Complete!</div>
+    <div class="summary-text" id="summaryText"></div>
+    <div class="summary-stats">
+      <div class="stat-box"><div class="stat-num green" id="summaryKnown">0</div><div class="stat-lbl">Known</div></div>
+      <div class="stat-box"><div class="stat-num red" id="summaryUnsure">0</div><div class="stat-lbl">Review</div></div>
+    </div>
+    <button class="btn btn-reveal" onclick="restartDeck()">Restart Deck</button>
+  </div>
+
+</div>
+
+<!-- Add a card -->
+<details class="add-section" id="addSection">
+  <summary>Add your own card</summary>
+  <div class="form-grid">
+    <input id="newWord"       placeholder="Word *" />
+    <input id="newDefinition" placeholder="Definition *" />
+    <textarea id="newExample" placeholder="Example sentence (optional)"></textarea>
+    <select id="newDeck"></select>
+    <button class="btn btn-add" onclick="addCard()">Add Card</button>
+  </div>
+</details>
+
+<footer>VocabFlash · Built with IBM Bob</footer>
+
+<script>
+  // ── Decks data ──────────────────────────────────────────────────
+  const DECKS = {
+    "Basics": [
+      { word: "Eloquent",    def: "Fluent or persuasive in speaking or writing", ex: "She gave an eloquent speech that moved the audience." },
+      { word: "Ambiguous",   def: "Open to more than one interpretation; unclear", ex: "The contract contained several ambiguous clauses." },
+      { word: "Benevolent",  def: "Well-meaning and kindly", ex: "The benevolent teacher stayed after class to help." },
+      { word: "Concise",     def: "Giving a lot of information clearly in few words", ex: "Please write a concise summary of the chapter." },
+      { word: "Diligent",    def: "Having or showing care in one's work or duties", ex: "A diligent student reviews notes every evening." },
+    ],
+    "Advanced": [
+      { word: "Ephemeral",   def: "Lasting for a very short time", ex: "The beauty of cherry blossoms is ephemeral." },
+      { word: "Ubiquitous",  def: "Present, appearing, or found everywhere", ex: "Smartphones have become ubiquitous in modern life." },
+      { word: "Pragmatic",   def: "Dealing with things sensibly and realistically", ex: "We need a pragmatic approach to solve this problem." },
+      { word: "Tenacious",   def: "Keeping a firm hold; not giving up easily", ex: "Her tenacious spirit helped her overcome every obstacle." },
+      { word: "Superfluous", def: "Unnecessary, especially through being more than enough", ex: "The report contained superfluous details." },
+    ],
+    "Tech": [
+      { word: "Algorithm",   def: "A step-by-step procedure for solving a problem", ex: "The sorting algorithm runs in O(n log n) time." },
+      { word: "Iterate",     def: "To repeat a process to get closer to a desired result", ex: "We iterate over the array to find the maximum value." },
+      { word: "Abstraction", def: "Hiding complex details behind a simple interface", ex: "Functions provide abstraction in programming." },
+      { word: "Latency",     def: "The delay before data transfer begins", ex: "High latency causes lag in online games." },
+      { word: "Scalable",    def: "Able to handle a growing amount of work", ex: "The cloud architecture is highly scalable." },
+    ]
+  };
+
+  // allow custom cards added at runtime
+  const customDecks = {};
+
+  let currentDeck = "Basics";
+  let queue = [];
+  let currentIndex = 0;
+  let known = 0, unsure = 0;
+  let isFlipped = false;
+
+  // ── Init ───────────────────────────────────────────────────────
+  function init() {
+    buildDeckBar();
+    populateNewDeckSelect();
+    loadDeck(currentDeck);
+  }
+
+  function buildDeckBar() {
+    const bar = document.getElementById("deckBar");
+    bar.innerHTML = "";
+    const allDecks = [...Object.keys(DECKS), ...Object.keys(customDecks)];
+    allDecks.forEach(name => {
+      const btn = document.createElement("button");
+      btn.className = "deck-btn" + (name === currentDeck ? " active" : "");
+      btn.textContent = name;
+      btn.onclick = () => { currentDeck = name; buildDeckBar(); loadDeck(name); };
+      bar.appendChild(btn);
+    });
+  }
+
+  function populateNewDeckSelect() {
+    const sel = document.getElementById("newDeck");
+    sel.innerHTML = "";
+    const allDecks = [...Object.keys(DECKS), ...Object.keys(customDecks), "New deck…"];
+    allDecks.forEach(name => {
+      const opt = document.createElement("option");
+      opt.value = name; opt.textContent = name;
+      sel.appendChild(opt);
+    });
+  }
+
+  function loadDeck(name) {
+    const src = DECKS[name] || customDecks[name] || [];
+    queue = shuffle([...src]);
+    currentIndex = 0; known = 0; unsure = 0;
+    document.getElementById("knownCount").textContent  = "0 known";
+    document.getElementById("unsureCount").textContent = "0 to review";
+    document.getElementById("summaryScreen").classList.remove("visible");
+    document.getElementById("scene").style.display = "";
+    document.getElementById("btnRow").style.display = "";
+    updateProgress();
+    showCard();
+  }
+
+  // ── Card display ───────────────────────────────────────────────
+  function showCard() {
+    if (currentIndex >= queue.length) { showSummary(); return; }
+    const c = queue[currentIndex];
+    document.getElementById("cardWord").textContent       = c.word;
+    document.getElementById("cardDefinition").textContent = c.def;
+    document.getElementById("cardExample").textContent    = c.ex || "";
+    // reset flip
+    const card = document.getElementById("card");
+    card.classList.remove("flipped");
+    isFlipped = false;
+    // show only Reveal button
+    renderButtons(false);
+  }
+
+  function flipCard() {
+    const card = document.getElementById("card");
+    isFlipped = !isFlipped;
+    card.classList.toggle("flipped", isFlipped);
+    renderButtons(isFlipped);
+  }
+
+  function renderButtons(revealed) {
+    const row = document.getElementById("btnRow");
+    if (!revealed) {
+      row.innerHTML = `<button class="btn btn-reveal" onclick="flipCard()">Reveal ↩</button>`;
+    } else {
+      row.innerHTML = `
+        <button class="btn btn-know"   onclick="answer('known')">✓ I know it</button>
+        <button class="btn btn-unsure" onclick="answer('unsure')">✗ Still learning</button>
+        <button class="btn btn-skip"   onclick="answer('skip')">Skip</button>`;
+    }
+  }
+
+  function answer(result) {
+    if (result === "known")  { known++;  document.getElementById("knownCount").textContent  = known + " known"; }
+    if (result === "unsure") { unsure++; document.getElementById("unsureCount").textContent = unsure + " to review"; }
+    currentIndex++;
+    updateProgress();
+    showCard();
+  }
+
+  function updateProgress() {
+    const total = queue.length;
+    const done  = currentIndex;
+    const pct   = total ? (done / total * 100) : 0;
+    document.getElementById("progressFill").style.width = pct + "%";
+    document.getElementById("progressLabel").textContent = done + " / " + total;
+  }
+
+  // ── Summary ────────────────────────────────────────────────────
+  function showSummary() {
+    document.getElementById("scene").style.display = "none";
+    document.getElementById("btnRow").style.display = "none";
+    const pct = queue.length ? Math.round(known / queue.length * 100) : 0;
+    document.getElementById("summaryEmoji").textContent  = pct >= 80 ? "🎉" : pct >= 50 ? "💪" : "📖";
+    document.getElementById("summaryText").textContent   = `You scored ${pct}% on the ${currentDeck} deck.`;
+    document.getElementById("summaryKnown").textContent  = known;
+    document.getElementById("summaryUnsure").textContent = unsure;
+    document.getElementById("summaryScreen").classList.add("visible");
+  }
+
+  function restartDeck() { loadDeck(currentDeck); }
+
+  // ── Add card ───────────────────────────────────────────────────
+  function addCard() {
+    const word = document.getElementById("newWord").value.trim();
+    const def  = document.getElementById("newDefinition").value.trim();
+    const ex   = document.getElementById("newExample").value.trim();
+    const deck = document.getElementById("newDeck").value.trim();
+    if (!word || !def) { alert("Word and definition are required!"); return; }
+    const deckName = deck === "New deck…" ? prompt("Enter new deck name:") || "My Deck" : deck;
+    if (!DECKS[deckName] && !customDecks[deckName]) customDecks[deckName] = [];
+    const target = DECKS[deckName] || customDecks[deckName];
+    target.push({ word, def, ex });
+    document.getElementById("newWord").value = "";
+    document.getElementById("newDefinition").value = "";
+    document.getElementById("newExample").value = "";
+    buildDeckBar();
+    populateNewDeckSelect();
+    alert(`Card "${word}" added to "${deckName}"!`);
+  }
+
+  // ── Shuffle ────────────────────────────────────────────────────
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  init();
+</script>
+</body>
+</html>
